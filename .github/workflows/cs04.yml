@@ -1,0 +1,54 @@
+name: CS04 paper trade
+# Every 30 min: snapshot Thunderpick prices (bo3.gg), decide series that have started, grade results, update dashboard files.
+# Mondays: refit the frozen CS03 model first. Daily ~06:10 UTC: Pinnacle closing line value (OddsPapi, free historical odds).
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run (normal), refit (force a refit then run), clv, dash, check"
+        default: run
+        type: choice
+        options: [run, refit, clv, dash, check]
+permissions:
+  contents: write
+concurrency:
+  group: cs04
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CS2_ROOT: ${{ github.workspace }}
+      ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refit (Mondays, or if ratings are older than this week's Monday)
+        run: |
+          MODE="${{ github.event.inputs.mode || 'run' }}"
+          if [ "$MODE" = "refit" ] || python code/needs_refit.py; then
+            pip install -q numpy scipy
+            if [ "$MODE" = "refit" ]; then python code/cs04_refit.py; else python code/cs04_refit.py --if-stale; fi
+          fi
+      - name: Paper trade
+        run: |
+          MODE="${{ github.event.inputs.mode || 'run' }}"
+          case "$MODE" in
+            run|refit) python code/cs04.py run ;;
+            clv)       python code/cs04.py clv ;;
+            dash)      python code/cs04.py dash ;;
+            check)     python code/cs04.py check ;;
+          esac
+      - name: Closing line value (once a day, ~06:00 UTC run)
+        if: ${{ github.event_name == 'schedule' }}
+        continue-on-error: true
+        run: |
+          if [ "$(date -u +%H)" = "06" ] && [ "$(date -u +%M)" -lt 30 ]; then python code/cs04.py clv; fi
+      - name: Save ledger and dashboard files
+        if: always()
+        run: bash .github/save.sh "CS04 ${{ github.event.inputs.mode || 'run' }}"
