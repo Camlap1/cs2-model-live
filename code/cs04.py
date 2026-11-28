@@ -225,8 +225,9 @@ def dash(t_now, R):
                "clv_n": len(clvs), "clv_avg": round(sum(clvs) / len(clvs), 4) if clvs else None,
                "series_seen": len(decs), "eligible": sum(1 for d in decs if d["eligible"] == "1"),
                "progress": f"{n}/300 bets", "status": status}
-    json.dump(summary, open(os.path.join(DASH, "summary.json"), "w"), indent=1)
-    cols = ["start_utc", "tier", "bo", "team1", "team2", "odds1", "odds2", "p1", "ev1", "ev2", "bet_team", "bet_odds",
+    row = dict(summary); row["roi_ci_low"], row["roi_ci_high"] = (ci or [None, None]); row.pop("roi_ci95")
+    json.dump([row], open(os.path.join(DASH, "summary.json"), "w"), indent=1)   # one-row table for the dashboard
+    cols = ["match_id", "start_utc", "tier", "bo", "team1", "team2", "odds1", "odds2", "p1", "ev1", "ev2", "bet_team", "bet_odds",
             "result", "units", "close_p_bet", "clv", "reason"]
     json.dump([{c: d[c] for c in cols} for d in sorted(decs, key=lambda d: d["start_utc"], reverse=True)],
               open(os.path.join(DASH, "decisions.json"), "w"))
@@ -239,7 +240,7 @@ def dash(t_now, R):
     names = (R or {}).get("team_names", {})
     for s in sorted(latest.values(), key=lambda s: s["start_utc"]):
         if ts(s["start_utc"]) < t_now: continue
-        row = {"start_utc": s["start_utc"], "tier": s["tier"], "bo": s["bo"], "team1": names.get(s["team1_id"], s["team1_id"]),
+        row = {"match_id": s["match_id"], "start_utc": s["start_utc"], "tier": s["tier"], "bo": s["bo"], "team1": names.get(s["team1_id"], s["team1_id"]),
                "team2": names.get(s["team2_id"], s["team2_id"]), "odds1": s["odds1"], "odds2": s["odds2"], "p1": "", "lean": ""}
         if R:
             cur = R["current_identity"]; i1, i2 = cur.get(s["team1_id"]), cur.get(s["team2_id"])
