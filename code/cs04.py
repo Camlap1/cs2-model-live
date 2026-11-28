@@ -4,6 +4,10 @@
   python code/cs04.py clv     # weekly: Pinnacle closing line value via OddsPapi (free historical odds; ~1 quota call/9 days)
   python code/cs04.py dash    # rebuild dashboard files only
   python code/cs04.py check   # print what the next run would see (no writes)
+  python code/cs04.py test-alert   # send a test phone alert (needs NTFY_TOPIC)
+Phone alerts (ntfy, optional): a lean alert 30-90 min before each eligible series whose current price clears the EV bar,
+a bet alert when a paper bet is logged, and a result alert when it is graded. Silent 11 PM-7 AM ET. Alerts never
+change the paper trade.
 
 Rule (frozen): EV = P(side) x Thunderpick odds; bet the higher-EV side if EV > 1.05; flat 1 unit; price = last snapshot
 before the scheduled start, and only if that snapshot is within 3 hours of the start. Tier S/A, Bo1/3/5, both teams with
@@ -27,6 +31,28 @@ DEC_F = ["match_id", "slug", "start_utc", "tier", "bo", "team1_id", "team2_id", 
 
 
 def now(): return dt.datetime.now(UTC)
+
+
+# ---------- phone alerts (ntfy; NTFY_TOPIC secret). Alerts never change the paper trade. ----------
+ALERTS = os.path.join(LIVE, "alerts.json")
+try:
+    from zoneinfo import ZoneInfo; ET = ZoneInfo("America/New_York")
+except Exception: ET = UTC
+
+
+def notify(title, msg, quiet=False):
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic: print(f"[alert] {title}: {msg}"); return
+    try:
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=msg.encode(), method="POST",
+                                     headers={"Title": title, "Priority": "min" if quiet else "default", "Tags": "video_game"})
+        urllib.request.urlopen(req, timeout=15).read()
+    except Exception as e:
+        print("alert failed:", e)
+
+
+def et_str(t): return t.astimezone(ET).strftime("%a %-I:%M %p ET")
+def quiet_hours(t): h = t.astimezone(ET).hour; return h >= 23 or h < 7    # silent (no sound) 11 PM-7 AM ET
 def ts(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 def read(p): return list(csv.DictReader(open(p))) if os.path.exists(p) else []
 def write(p, rows, f):
@@ -202,6 +228,50 @@ def clv(t_now):
     print(f"CLV: {sum(1 for d in todo if d['clv'] != '')} of {len(todo)} bets priced; OddsPapi calls this month {used.get(month, 0)}")
 
 
+def lean_alerts(t_now, R):
+    if not R: return
+    sent = json.load(open(ALERTS)) if os.path.exists(ALERTS) else {}
+    latest = {}
+    for s_ in read(SNAP):
+        if s_["match_id"] not in latest or s_["ts_utc"] > latest[s_["match_id"]]["ts_utc"]: latest[s_["match_id"]] = s_
+    names = R.get("team_names", {})
+    for mid, s_ in latest.items():
+        st = ts(s_["start_utc"]); mins = (st - t_now).total_seconds() / 60
+        if not (25 < mins <= 95) or f"lean:{mid}" in sent: continue
+        if s_["provider"] != "thunderpick" or not s_["odds1"] or not s_["odds2"] or int(s_["bo"]) not in (1, 3, 5): continue
+        cur = R["current_identity"]; i1, i2 = cur.get(s_["team1_id"]), cur.get(s_["team2_id"])
+        if i1 not in R["rating"] or i2 not in R["rating"]: continue
+        if R["n120"].get(i1, 0) < MIN_MAPS or R["n120"].get(i2, 0) < MIN_MAPS: continue
+        q = 1 / (1 + math.exp(-R["k"] * (R["rating"][i1] - R["rating"][i2]))); p1 = series_p(q, int(s_["bo"]))
+        o1, o2 = float(s_["odds1"]), float(s_["odds2"]); ev1, ev2 = p1 * o1, (1 - p1) * o2
+        t1, t2 = names.get(s_["team1_id"], s_["team1_id"]), names.get(s_["team2_id"], s_["team2_id"])
+        if max(ev1, ev2) <= EV_MIN: continue
+        side, p, o, ev = (t1, p1, o1, ev1) if ev1 >= ev2 else (t2, 1 - p1, o2, ev2)
+        notify(f"CS04 lean: {side} ({t1} vs {t2})",
+               f"Bo{s_['bo']} {et_str(st)}. Model {p:.0%} for {side}; Thunderpick {o:.2f} (EV {ev:.2f}). "
+               f"Worth it at {EV_MIN / p:.2f} or better. Paper bet is decided at the last price before the start.",
+               quiet=quiet_hours(t_now))
+        sent[f"lean:{mid}"] = t_now.isoformat(timespec="seconds")
+    json.dump(sent, open(ALERTS, "w"))
+
+
+def bet_alerts(new, t_now):
+    for d in new:
+        if not d["bet_side"]: continue
+        notify(f"CS04 paper bet: {d['bet_team']} @ {float(d['bet_odds']):.2f}",
+               f"{d['team1']} vs {d['team2']}, Bo{d['bo']}. Model {float(d['p1']) if d['bet_side'] == 1 else 1 - float(d['p1']):.0%}, "
+               f"EV {max(float(d['ev1']), float(d['ev2'])):.2f}. Logged at the last price before the start.", quiet=quiet_hours(t_now))
+
+
+def result_alerts(before, t_now):
+    after = {d["match_id"]: d for d in read(DEC)}
+    for mid, d in after.items():
+        if d["bet_side"] and d["result"] in ("W", "L") and before.get(mid, {}).get("result") not in ("W", "L"):
+            u = float(d["units"])
+            notify(f"CS04 {'WIN' if d['result'] == 'W' else 'LOSS'}: {d['bet_team']} {u:+.2f}u",
+                   f"{d['team1']} vs {d['team2']}. Bet {d['bet_team']} @ {float(d['bet_odds']):.2f}.", quiet=quiet_hours(t_now))
+
+
 # ---------- 5. dashboard files ----------
 def dash(t_now, R):
     decs = read(DEC)
@@ -264,12 +334,16 @@ if __name__ == "__main__":
         print(f"ratings as of {(R or {}).get('asof')}; {len(rows)} tier S/A series in the next 26h with prices:")
         for r in rows[:15]: print(" ", r["start_utc"][:16], r["slug"][:50], r["provider"], r["odds1"], r["odds2"])
     elif mode == "run":
-        rows = snapshot(t); new = decide(t, R); grade(t); s = dash(t, R)
+        rows = snapshot(t); new = decide(t, R)
+        before = {d["match_id"]: d for d in read(DEC)}; grade(t); s = dash(t, R)
+        lean_alerts(t, R); bet_alerts(new, t); result_alerts(before, t)
         nb = [d for d in new if d["bet_side"]]
         print(f"{t:%Y-%m-%d %H:%M} UTC: {len(rows)} snapshots, {len(new)} series decided ({len(nb)} paper bets); "
               f"record {s['wins']}-{s['losses']}, {s['units']:+.2f}u, {s['progress']}")
         for d in nb: print(f"  BET {d['bet_team']} @ {d['bet_odds']} ({d['team1']} vs {d['team2']}, Bo{d['bo']}, EV {max(float(d['ev1']), float(d['ev2'])):.3f})")
     elif mode == "clv":
         clv(t); dash(t, R)
+    elif mode == "test-alert":
+        notify("CS04 test alert", "Phone alerts are working. Leans arrive 30-90 min before eligible tier S/A series.")
     elif mode == "dash":
         print(json.dumps(dash(t, R), indent=1))

@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run (normal), refit (force a refit then run), clv, dash, check"
+        description: "run (normal), refit (force a refit then run), clv, dash, check, test-alert"
         default: run
         type: choice
-        options: [run, refit, clv, dash, check]
+        options: [run, refit, clv, dash, check, test-alert]
 permissions:
   contents: write
 concurrency:
@@ -23,6 +23,7 @@ jobs:
     env:
       CS2_ROOT: ${{ github.workspace }}
       ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,6 +44,7 @@ jobs:
             clv)       python code/cs04.py clv ;;
             dash)      python code/cs04.py dash ;;
             check)     python code/cs04.py check ;;
+            test-alert) python code/cs04.py test-alert ;;
           esac
       - name: Closing line value (once a day, ~06:00 UTC run)
         if: ${{ github.event_name == 'schedule' }}
