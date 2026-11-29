@@ -1,1 +1,5 @@
 match_id,slug,start_utc,tier,bo,team1_id,team2_id,team1,team2,snap_ts,odds1,odds2,ratings_asof,r1,r2,k,q_map1,p1,ev1,ev2,eligible,reason,bet_side,bet_team,bet_odds,status,winner,result,units,graded_at,close_p_bet,close_fixture,clv
+134415,nip-vs-mibr-29-11-2026,2026-11-29T06:00:00+00:00,s,1,785,755,Ninjas in Pyjamas,MIBR,2026-11-29T00:14:59+00:00,1.62,2.15,,,,,,,,,0,last snapshot > 3h before start,,,,,,,,,,,
+134416,100-thieves-vs-nemiga-29-11-2026,2026-11-29T06:00:00+00:00,s,1,464,655,100 Thieves,Nemiga,2026-11-29T00:14:59+00:00,2.05,1.68,,,,,,,,,0,last snapshot > 3h before start,,,,,,,,,,,
+134418,natus-vincere-vs-liquid-29-11-2026,2026-11-29T07:00:00+00:00,s,1,787,790,Natus Vincere,Liquid,2026-11-29T00:14:59+00:00,1.4,2.7,,,,,,,,,0,last snapshot > 3h before start,,,,,,,,,,,
+134417,the-mongolz-vs-flyquest-29-11-2026,2026-11-29T07:00:00+00:00,s,1,736,10398,The MongolZ,FlyQuest,2026-11-29T00:14:59+00:00,,,,,,,,,,,0,last snapshot > 3h before start,,,,,,,,,,,
