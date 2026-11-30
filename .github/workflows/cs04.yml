@@ -1,6 +1,7 @@
 name: CS04 paper trade
 # Every 30 min: snapshot Thunderpick prices (bo3.gg), decide series that have started, grade results, update dashboard files.
-# Mondays: refit the frozen CS03 model first. Daily ~06:10 UTC: Pinnacle closing line value (OddsPapi, free historical odds).
+# Triggered every 30 min by an outside timer (cron-job.org -> workflow_dispatch, mode=run); GitHub's own
+# schedule below stays on as a backup. Mondays: refit the frozen CS03 model first. Daily ~06:10 UTC: Pinnacle closing line value (OddsPapi, free historical odds).
 on:
   schedule:
     - cron: "*/30 * * * *"
@@ -47,7 +48,7 @@ jobs:
             test-alert) python code/cs04.py test-alert ;;
           esac
       - name: Closing line value (once a day, ~06:00 UTC run)
-        if: ${{ github.event_name == 'schedule' }}
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.mode == 'run' }}
         continue-on-error: true
         run: |
           if [ "$(date -u +%H)" = "06" ] && [ "$(date -u +%M)" -lt 30 ]; then python code/cs04.py clv; fi
