@@ -1,6 +1,6 @@
 [
  {
-  "updated": "2026-12-02T05:30:25+00:00",
+  "updated": "2026-12-02T06:00:24+00:00",
   "ratings_asof": "2026-11-30T00:00:00+00:00",
   "bets": 7,
   "graded": 7,
@@ -11,8 +11,8 @@
   "units": -1.2,
   "roi": -0.1714,
   "avg_odds": 2.369,
-  "clv_n": 6,
-  "clv_avg": -0.0223,
+  "clv_n": 7,
+  "clv_avg": -0.0267,
   "series_seen": 19,
   "eligible": 13,
   "progress": "7/300 bets",
