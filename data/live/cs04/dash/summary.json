@@ -1,6 +1,6 @@
 [
  {
-  "updated": "2026-12-03T03:30:24+00:00",
+  "updated": "2026-12-03T04:00:20+00:00",
   "ratings_asof": "2026-11-30T00:00:00+00:00",
   "bets": 9,
   "graded": 9,
@@ -13,8 +13,8 @@
   "avg_odds": 2.496,
   "clv_n": 7,
   "clv_avg": -0.0267,
-  "series_seen": 25,
-  "eligible": 19,
+  "series_seen": 27,
+  "eligible": 21,
   "progress": "9/300 bets",
   "status": "running",
   "roi_ci_low": null,
