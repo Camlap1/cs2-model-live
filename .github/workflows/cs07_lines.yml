@@ -1,0 +1,35 @@
+name: CS07 line logger
+# Every 30 min: snapshot maps 1-2 kills + headshot lines (PrizePicks, plus other MA DFS books for comparison)
+# from KashRock; log every new/changed line and the closing (last pregame) line. Step 0 of CS07.
+on:
+  schedule:
+    - cron: "12,42 * * * *"   # offset from CS04 (:00/:30) so the two jobs rarely push at the same moment
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run (snapshot) or summary"
+        default: run
+        type: choice
+        options: [run, summary]
+permissions:
+  contents: write
+concurrency:
+  group: cs07
+  cancel-in-progress: false
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CS2_ROOT: ${{ github.workspace }}
+      KASHROCK_KEY: ${{ secrets.KASHROCK_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Snapshot lines
+        run: python code/cs07_lines.py "${{ github.event.inputs.mode || 'run' }}"
+      - name: Save line log
+        if: always()
+        run: bash .github/save_cs07.sh "CS07 lines"
