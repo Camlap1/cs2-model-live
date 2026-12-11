@@ -272,6 +272,41 @@ def result_alerts(before, t_now):
                    f"{d['team1']} vs {d['team2']}. Bet {d['bet_team']} @ {float(d['bet_odds']):.2f}.", quiet=quiet_hours(t_now))
 
 
+# ---------- Amendment 1 (locked 2026-12-11): closing-EV futility stop ----------
+# Closing EV of a bet = Pinnacle de-vigged closing p of the side bet x Thunderpick odds taken - 1.
+# Checkpoints at 50 bets with a close, then every 25 to 300. STOP (as FAIL) if the 95% bootstrap CI upper bound < 0.
+# Each checkpoint uses the first N bets (by start time) so its verdict never changes later. Futility only.
+CEV_CHECKPOINTS = list(range(50, 301, 25))
+
+def _boot_ci(x, seed=2026, B=5000):
+    rnd = random.Random(seed); n = len(x)
+    bs = sorted(sum(rnd.choice(x) for _ in range(n)) / n for _ in range(B))
+    return round(bs[int(0.025 * B) - 1], 4), round(bs[int(0.975 * B) - 1], 4)
+
+def closing_ev(bets, t_now):
+    rows = sorted((d for d in bets if d["close_p_bet"] not in ("", None)), key=lambda d: d["start_utc"])
+    x = [float(d["close_p_bet"]) * float(d["bet_odds"]) - 1 for d in rows]
+    out = {"n": len(x), "avg": round(sum(x) / len(x), 4) if x else None, "ci": [None, None], "stop": None,
+           "next": next((c for c in CEV_CHECKPOINTS if c > len(x)), None)}
+    if len(x) >= 10: out["ci"] = list(_boot_ci(x))
+    sent = json.load(open(ALERTS)) if os.path.exists(ALERTS) else {}
+    for cp in CEV_CHECKPOINTS:
+        if len(x) < cp: break
+        xs = x[:cp]; avg = sum(xs) / cp; lo, hi = _boot_ci(xs)
+        stop = hi < 0
+        if stop and out["stop"] is None: out["stop"] = cp
+        key = f"cev:{cp}"
+        if key not in sent:
+            notify(f"CS04 checkpoint {cp} bets: {'STOP' if stop else 'CONTINUE'}",
+                   f"Closing EV {avg:+.1%} (95% CI {lo:+.1%} to {hi:+.1%}). "
+                   + ("Upper bound below 0: Amendment 1 says stop CS04 as FAIL. Confirm with Claude before switching off."
+                      if stop else "Not confidently negative: CS04 continues."), quiet=quiet_hours(t_now))
+            sent[key] = t_now.isoformat(timespec="seconds")
+            json.dump(sent, open(ALERTS, "w"))
+        if stop: break
+    return out
+
+
 # ---------- 5. dashboard files ----------
 def dash(t_now, R):
     decs = read(DEC)
@@ -284,7 +319,9 @@ def dash(t_now, R):
         rnd = random.Random(2026); bs = sorted(sum(rnd.choice(units) for _ in range(n)) / n for _ in range(5000))
         ci = [round(bs[124], 4), round(bs[4874], 4)]
     clvs = [float(d["clv"]) for d in graded if d["clv"] != ""]
+    cev = closing_ev(bets, t_now)
     status = "running"
+    if cev["stop"]: status = f"STOP signalled at {cev['stop']} bets (Amendment 1 closing-EV futility) - awaiting Cameron's confirmation"
     if n >= 150 and roi is not None and roi <= -0.10: status = "FAIL (futility stop at 150 bets)"
     elif n >= 300: status = ("PASS" if ci and ci[0] > 0 else "FAIL" if roi <= 0 else "AMBIGUOUS -> continue to 600")
     summary = {"updated": t_now.isoformat(timespec="seconds"), "ratings_asof": (R or {}).get("asof"), "bets": len(bets),
@@ -293,6 +330,8 @@ def dash(t_now, R):
                "units": round(sum(units), 3), "roi": None if roi is None else round(roi, 4), "roi_ci95": ci,
                "avg_odds": round(sum(float(d["bet_odds"]) for d in graded) / n, 3) if n else None,
                "clv_n": len(clvs), "clv_avg": round(sum(clvs) / len(clvs), 4) if clvs else None,
+               "cev_n": cev["n"], "cev_avg": cev["avg"], "cev_ci_low": cev["ci"][0], "cev_ci_high": cev["ci"][1],
+               "cev_next_checkpoint": cev["next"],
                "series_seen": len(decs), "eligible": sum(1 for d in decs if d["eligible"] == "1"),
                "progress": f"{n}/300 bets", "status": status}
     row = dict(summary); row["roi_ci_low"], row["roi_ci_high"] = (ci or [None, None]); row.pop("roi_ci95")
