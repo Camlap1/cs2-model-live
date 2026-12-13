@@ -1,6 +1,6 @@
 [
  {
-  "updated": "2026-12-13T10:44:00+00:00",
+  "updated": "2026-12-13T11:00:22+00:00",
   "ratings_asof": "2026-12-07T00:00:00+00:00",
   "bets": 20,
   "graded": 20,
@@ -18,8 +18,8 @@
   "cev_ci_low": -0.0928,
   "cev_ci_high": -0.0338,
   "cev_next_checkpoint": 50,
-  "series_seen": 57,
-  "eligible": 51,
+  "series_seen": 58,
+  "eligible": 52,
   "progress": "20/300 bets",
   "status": "running",
   "roi_ci_low": -0.7275,
