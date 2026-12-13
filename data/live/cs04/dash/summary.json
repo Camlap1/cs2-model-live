@@ -1,16 +1,16 @@
 [
  {
-  "updated": "2026-12-13T09:30:17+00:00",
+  "updated": "2026-12-13T10:00:20+00:00",
   "ratings_asof": "2026-12-07T00:00:00+00:00",
   "bets": 20,
-  "graded": 19,
-  "wins": 7,
+  "graded": 20,
+  "wins": 8,
   "losses": 12,
-  "pending": 1,
+  "pending": 0,
   "voids": 0,
-  "units": -8.32,
-  "roi": -0.4379,
-  "avg_odds": 1.954,
+  "units": -7.84,
+  "roi": -0.392,
+  "avg_odds": 1.93,
   "clv_n": 19,
   "clv_avg": -0.032,
   "cev_n": 19,
@@ -20,9 +20,9 @@
   "cev_next_checkpoint": 50,
   "series_seen": 57,
   "eligible": 51,
-  "progress": "19/300 bets",
+  "progress": "20/300 bets",
   "status": "running",
-  "roi_ci_low": null,
-  "roi_ci_high": null
+  "roi_ci_low": -0.7275,
+  "roi_ci_high": -0.043
  }
 ]
