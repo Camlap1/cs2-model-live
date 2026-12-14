@@ -2,9 +2,9 @@ name: CS04 paper trade
 # Every 30 min: snapshot Thunderpick prices (bo3.gg), decide series that have started, grade results, update dashboard files.
 # Triggered every 30 min by an outside timer (cron-job.org -> workflow_dispatch, mode=run); GitHub's own
 # schedule below stays on as a backup. Mondays: refit the frozen CS03 model first. Daily ~06:10 UTC: Pinnacle closing line value (OddsPapi, free historical odds).
+# PAUSED 2026-12-14 (Cameron): no consistent opportunity. Schedule removed; timer-triggered runs (mode=run)
+# are skipped. To resume: restore the schedule block and delete the `if:` line on the job.
 on:
-  schedule:
-    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -19,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
+    if: ${{ github.event.inputs.mode != 'run' && github.event.inputs.mode != 'refit' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
